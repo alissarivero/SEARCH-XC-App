@@ -1,8 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <widget id="de.mpg.gridsearch" version="1.0.2" xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
-    <name>GridSearch</name>
+    <name>SEARCH XC</name>
     <description>
-        GridSearch app.
+        SEARCH XC app.
     </description>
     <author email="isearch@mpib-berlin.mpg.de" href="http://isearch.mpib-berlin.mpg.de">
         iSearch

@@ -921,25 +921,159 @@ function resetCollectedVisualForNewTrial() {
 }
 
 var UX_CONDITION_COUNTER_KEY = "gridsearch-ux-condition-counter";
+var UX_WITHIN_ORDER_COUNTER_KEY = "gridsearch-ux-within-order-counter";
+var UX_WHITE_GOAL_COUNTER_KEY = "gridsearch-ux-white-goal-counter";
+/** Practice + first 3 scored boards use the first goal; last 3 scored use the second. */
+var WITHIN_FIRST_HALF_LAST_TRIAL = 3;
 
-function assignUxModeByAlternation() {
+function readLocalStorageCounter(key) {
   var n = 0;
   try {
-    n = parseInt(localStorage.getItem(UX_CONDITION_COUNTER_KEY) || "0", 10);
+    n = parseInt(localStorage.getItem(key) || "0", 10);
     if (isNaN(n)) n = 0;
   } catch (e) {
     n = 0;
   }
-  uxMode = n % 2 === 0 ? "volcano_escape" : "bigger_reward";
+  return n;
+}
+
+function writeLocalStorageCounter(key, n) {
   try {
-    localStorage.setItem(UX_CONDITION_COUNTER_KEY, String(n + 1));
-  } catch (e2) {}
+    localStorage.setItem(key, String(n));
+  } catch (e) {}
+}
+
+function assignUxModeByAlternation() {
+  var n = readLocalStorageCounter(UX_CONDITION_COUNTER_KEY);
+  uxMode = n % 2 === 0 ? "volcano_escape" : "bigger_reward";
+  writeLocalStorageCounter(UX_CONDITION_COUNTER_KEY, n + 1);
   return uxMode;
 }
 
+function fillUxModeByTrial(mode) {
+  uxModeByTrial = [];
+  for (var i = 0; i < totalTrialsNumber; i++) {
+    uxModeByTrial[i] = mode;
+  }
+}
+
+function assignWhiteGoalByAlternation() {
+  var n = readLocalStorageCounter(UX_WHITE_GOAL_COUNTER_KEY);
+  whiteGoal = n % 2 === 0 ? "volcano_escape" : "bigger_reward";
+  writeLocalStorageCounter(UX_WHITE_GOAL_COUNTER_KEY, n + 1);
+  return whiteGoal;
+}
+
+function assignWithinSubjectsUxOrder() {
+  var n = readLocalStorageCounter(UX_WITHIN_ORDER_COUNTER_KEY);
+  var first = n % 2 === 0 ? "volcano_escape" : "bigger_reward";
+  var second = first === "volcano_escape" ? "bigger_reward" : "volcano_escape";
+  uxOrder =
+    first === "volcano_escape" ? "volcano_then_bigger" : "bigger_then_volcano";
+  writeLocalStorageCounter(UX_WITHIN_ORDER_COUNTER_KEY, n + 1);
+  uxModeByTrial = [];
+  for (var i = 0; i < totalTrialsNumber; i++) {
+    uxModeByTrial[i] = i <= WITHIN_FIRST_HALF_LAST_TRIAL ? first : second;
+  }
+  uxMode = first;
+  assignWhiteGoalByAlternation();
+  return uxOrder;
+}
+
+function assignUxModesForSession() {
+  withinPracticeGoalGateDone = false;
+  withinHalfwayGateDone = false;
+  goalQuizHalf = null;
+  compCheckMode = "full";
+  conditionVideoResumeTarget = "comp_check";
+  conditionVideoPlaylist = [];
+  conditionVideoPlaylistIndex = 0;
+  whiteGoal = null;
+  if (studyDesign === "within_subjects") {
+    assignWithinSubjectsUxOrder();
+  } else {
+    assignUxModeByAlternation();
+    fillUxModeByTrial(uxMode);
+    uxOrder = uxMode === "volcano_escape" ? "volcano_only" : "bigger_only";
+  }
+  return uxMode;
+}
+
+function getUxModeForTrial(trialIndex) {
+  if (uxModeByTrial && uxModeByTrial[trialIndex] != null) {
+    return uxModeByTrial[trialIndex];
+  }
+  return uxMode;
+}
+
+function applyUxModeForTrial(trialIndex) {
+  uxMode = getUxModeForTrial(trialIndex);
+  applyPage5UxLayout();
+}
+
+function shouldStartWithinFirstGoalGate() {
+  return (
+    studyDesign === "within_subjects" &&
+    !withinPracticeGoalGateDone &&
+    trialCounter === 0
+  );
+}
+
+function shouldStartWithinHalfwayGate() {
+  return (
+    studyDesign === "within_subjects" &&
+    !withinHalfwayGateDone &&
+    trialCounter === WITHIN_FIRST_HALF_LAST_TRIAL
+  );
+}
+
+function playGoalOnlyVideoThenQuiz(half) {
+  goalQuizHalf = half;
+  var path =
+    GOAL_VIDEO_PATHS[uxMode] || GOAL_VIDEO_PATHS.volcano_escape;
+  playVideoPlaylist([path], "goal_quiz");
+}
+
+function beginWithinFirstGoalGate() {
+  withinPracticeGoalGateDone = true;
+  uxMode = getUxModeForTrial(1);
+  applyPage5UxLayout();
+  playGoalOnlyVideoThenQuiz(1);
+}
+
+function showNewGamePage() {
+  hideAllExperimentPages();
+  document.body.classList.remove("game-play-active");
+  document.body.classList.remove("page5finished-active");
+  document.body.classList.remove("page5-volcano-escape-active");
+  document.body.classList.remove("page5-goal-theme-white");
+  var page = document.getElementById("pageNewGame");
+  if (page) page.style.display = "flex";
+  window.scrollTo(0, 0);
+}
+
+function beginWithinHalfwayGate() {
+  showNewGamePage();
+}
+
+function onNewGameContinuePressed() {
+  withinHalfwayGateDone = true;
+  uxMode = getUxModeForTrial(WITHIN_FIRST_HALF_LAST_TRIAL + 1);
+  applyPage5UxLayout();
+  playGoalOnlyVideoThenQuiz(2);
+}
+
+/** Between-subjects legacy full condition intros. */
 var CONDITION_VIDEO_PATHS = {
   volcano_escape: "images/Volcano-Escape.mp4",
   bigger_reward: "images/Bigger-Reward.mp4",
+};
+/** Within-subjects shared intros (played back-to-back). */
+var WITHIN_INTRO_VIDEO_PATHS = ["images/Intro1.mp4", "images/intro2.mp4"];
+/** Within-subjects per-goal videos (after practice / at halfway). */
+var GOAL_VIDEO_PATHS = {
+  volcano_escape: "images/volcano_escape_goal_only.mp4",
+  bigger_reward: "images/bigger-prize-goal-only.mp4",
 };
 var conditionIntroVideoCompleted = false;
 var conditionVideoGateActive = false;
@@ -949,6 +1083,8 @@ var conditionIntroVideoHasStartedPlaying = false;
 var conditionIntroVideoRelativePath = null;
 var conditionIntroVideoUsingBlob = false;
 var conditionIntroVideoSettleReady = null;
+var conditionVideoPlaylist = [];
+var conditionVideoPlaylistIndex = 0;
 var CONDITION_VIDEO_LOAD_TIMEOUT_MS = 30000;
 
 /** Same-origin relative paths for bundled www assets (WKWebView app://localhost). */
@@ -1016,11 +1152,58 @@ function fetchConditionVideoBlobUrl(relativePath, onDone) {
 }
 
 function getConditionIntroVideoRelativePath() {
+  if (
+    conditionVideoPlaylist.length > 0 &&
+    conditionVideoPlaylistIndex < conditionVideoPlaylist.length
+  ) {
+    return conditionVideoPlaylist[conditionVideoPlaylistIndex];
+  }
   return CONDITION_VIDEO_PATHS[uxMode] || CONDITION_VIDEO_PATHS.volcano_escape;
 }
 
 function getConditionIntroVideoSrc() {
   return resolveBundledAssetUrl(getConditionIntroVideoRelativePath());
+}
+
+function getAllBundledVideoPaths() {
+  return [
+    CONDITION_VIDEO_PATHS.volcano_escape,
+    CONDITION_VIDEO_PATHS.bigger_reward,
+    WITHIN_INTRO_VIDEO_PATHS[0],
+    WITHIN_INTRO_VIDEO_PATHS[1],
+    GOAL_VIDEO_PATHS.volcano_escape,
+    GOAL_VIDEO_PATHS.bigger_reward,
+  ];
+}
+
+function playVideoPlaylist(paths, resumeTarget) {
+  conditionVideoPlaylist = paths && paths.length ? paths.slice() : [];
+  conditionVideoPlaylistIndex = 0;
+  conditionVideoResumeTarget = resumeTarget || "comp_check";
+  loadAndPlayConditionIntroVideo();
+}
+
+function finishConditionVideoPlaylist() {
+  conditionVideoGateActive = false;
+  conditionIntroVideoCompleted = true;
+  stopConditionIntroVideo();
+  var resumeTarget = conditionVideoResumeTarget || "comp_check";
+  conditionVideoResumeTarget = "comp_check";
+  conditionVideoPlaylist = [];
+  conditionVideoPlaylistIndex = 0;
+  if (resumeTarget === "rules_check") {
+    showCompCheckPage(true, "rules");
+    return;
+  }
+  if (resumeTarget === "goal_quiz") {
+    showCompCheckPage(true, "goal");
+    return;
+  }
+  if (resumeTarget === "next_trial") {
+    nexttrial();
+    return;
+  }
+  showCompCheckPage(true, "full");
 }
 
 function hideConditionVideoOverlays() {
@@ -1131,10 +1314,12 @@ function onConditionIntroVideoEnded() {
     if (video) video.play().catch(function () {});
     return;
   }
-  conditionVideoGateActive = false;
-  conditionIntroVideoCompleted = true;
-  stopConditionIntroVideo();
-  showCompCheckPage(true);
+  if (conditionVideoPlaylistIndex + 1 < conditionVideoPlaylist.length) {
+    conditionVideoPlaylistIndex += 1;
+    loadAndPlayConditionIntroVideo();
+    return;
+  }
+  finishConditionVideoPlaylist();
 }
 
 function showConditionVideoLoadFailure() {
@@ -1274,12 +1459,14 @@ function loadAndPlayConditionIntroVideo() {
 }
 
 function playConditionIntroVideo() {
+  conditionVideoPlaylist = [];
+  conditionVideoPlaylistIndex = 0;
   loadAndPlayConditionIntroVideo();
 }
 
 function preloadConditionIntroVideos() {
   if (typeof window !== "undefined" && window.cordova) return;
-  var paths = [CONDITION_VIDEO_PATHS.volcano_escape, CONDITION_VIDEO_PATHS.bigger_reward];
+  var paths = getAllBundledVideoPaths();
   for (var i = 0; i < paths.length; i++) {
     var link = document.createElement("link");
     link.rel = "preload";
@@ -1290,7 +1477,7 @@ function preloadConditionIntroVideos() {
 }
 
 function verifyConditionIntroVideosAtBoot() {
-  var paths = [CONDITION_VIDEO_PATHS.volcano_escape, CONDITION_VIDEO_PATHS.bigger_reward];
+  var paths = getAllBundledVideoPaths();
   if (typeof fetch !== "function") return;
   var pending = paths.length;
   var failed = [];
@@ -1398,6 +1585,12 @@ function resetTesterNotesForm() {
   if (notes) notes.value = "";
 }
 
+function syncGoalThemeToUxMode() {
+  var useWhite =
+    studyDesign === "within_subjects" && whiteGoal && uxMode === whiteGoal;
+  document.body.classList.toggle("page5-goal-theme-white", !!useWhite);
+}
+
 function syncCollectedBoxToUxMode() {
   var mainRow = document.getElementById("page5-main-row");
   var rightCol = document.getElementById("page5-right-column");
@@ -1407,6 +1600,7 @@ function syncCollectedBoxToUxMode() {
   if (rightCol) rightCol.classList.toggle("page5-right-column--volcano-escape", ve);
   if (page5) page5.classList.toggle("page5-game--volcano-escape", ve);
   document.body.classList.toggle("page5-volcano-escape-active", ve);
+  syncGoalThemeToUxMode();
   if (uxMode === "bigger_reward") {
     setupBiggerRewardBox();
   } else {
@@ -1470,9 +1664,22 @@ var BOARD_WEIGHTS = resolveBoardWeights();
 var boardWeightByTrial = buildBoardWeightByTrial();
 var scale = boardWeightByTrial;
 
-/** Second comprehension page: outcome per question. */
-var rockQuizResponses = { q1: null, q2: null, q3: null, q1_why: null };
+/** Comprehension outcomes. Within: q2/q3 after intros; q1 asked twice after goal videos. */
+var rockQuizResponses = {
+  q1: null,
+  q2: null,
+  q3: null,
+  q1_why: null,
+  q1_half1: null,
+  q1_why_half1: null,
+  q1_half2: null,
+  q1_why_half2: null,
+};
 var rockQuizAttempts = { q1: 0, q2: 0, q3: 0 };
+/** "full" | "rules" | "goal" — which blocks page3 shows. */
+var compCheckMode = "full";
+/** Within goal quiz: 1 or 2 (which half). */
+var goalQuizHalf = null;
 
 var ROCK_QUIZ_CORRECT = {
   q1: "rockQ1bigger",
@@ -1480,18 +1687,87 @@ var ROCK_QUIZ_CORRECT = {
   q3: "rockQ3yes",
 };
 
-function resetRockQuizState() {
-  rockQuizResponses = { q1: null, q2: null, q3: null, q1_why: null };
-  rockQuizAttempts = { q1: 0, q2: 0, q3: 0 };
-  var ids = ["rockQ1bigger", "rockQ1smaller", "rockQ2yes", "rockQ2no", "rockQ3yes", "rockQ3no"];
-  for (var i = 0; i < ids.length; i++) {
-    var el = document.getElementById(ids[i]);
-    if (el) el.checked = false;
+function emptyRockQuizResponses() {
+  return {
+    q1: null,
+    q2: null,
+    q3: null,
+    q1_why: null,
+    q1_half1: null,
+    q1_why_half1: null,
+    q1_half2: null,
+    q1_why_half2: null,
+  };
+}
+
+function clearRockQuizFormFields(includeRules, includeGoal) {
+  if (includeGoal) {
+    var goalIds = ["rockQ1bigger", "rockQ1smaller"];
+    for (var gi = 0; gi < goalIds.length; gi++) {
+      var gel = document.getElementById(goalIds[gi]);
+      if (gel) gel.checked = false;
+    }
+    var whyEl = document.getElementById("rockQ1Why");
+    if (whyEl) {
+      whyEl.value = "";
+      resizeCompCheckWhyTextarea(whyEl);
+    }
   }
-  var whyEl = document.getElementById("rockQ1Why");
-  if (whyEl) {
-    whyEl.value = "";
-    resizeCompCheckWhyTextarea(whyEl);
+  if (includeRules) {
+    var ruleIds = ["rockQ2yes", "rockQ2no", "rockQ3yes", "rockQ3no"];
+    for (var ri = 0; ri < ruleIds.length; ri++) {
+      var rel = document.getElementById(ruleIds[ri]);
+      if (rel) rel.checked = false;
+    }
+  }
+}
+
+function resetRockQuizState() {
+  rockQuizResponses = emptyRockQuizResponses();
+  rockQuizAttempts = { q1: 0, q2: 0, q3: 0 };
+  clearRockQuizFormFields(true, true);
+}
+
+function resetGoalQuizFormOnly() {
+  rockQuizAttempts.q1 = 0;
+  clearRockQuizFormFields(false, true);
+}
+
+function setCompCheckMode(mode) {
+  compCheckMode = mode || "full";
+  var goalBlock = document.getElementById("compCheckGoalBlock");
+  var rulesBlock = document.getElementById("compCheckRulesBlock");
+  var title = document.getElementById("compCheckTitle");
+  var q2Legend = document.getElementById("compCheckQ2Legend");
+  var q3Legend = document.getElementById("compCheckQ3Legend");
+  if (goalBlock) {
+    goalBlock.style.display =
+      compCheckMode === "rules" ? "none" : "block";
+  }
+  if (rulesBlock) {
+    rulesBlock.style.display =
+      compCheckMode === "goal" ? "none" : "block";
+  }
+  if (title) {
+    if (compCheckMode === "goal") {
+      title.textContent = "Please answer a question about the rocks";
+    } else if (compCheckMode === "rules") {
+      title.textContent = "Please answer a few questions about the game before starting";
+    } else {
+      title.textContent = "Please answer a few questions about the game before starting";
+    }
+  }
+  if (q2Legend) {
+    q2Legend.textContent =
+      compCheckMode === "rules"
+        ? "1. Are you allowed to click a square you have already clicked?"
+        : "2. Are you allowed to click a square you have already clicked?";
+  }
+  if (q3Legend) {
+    q3Legend.textContent =
+      compCheckMode === "rules"
+        ? "2. Are you allowed to click a new square?"
+        : "3. Are you allowed to click a new square?";
   }
 }
 
@@ -1522,72 +1798,123 @@ function getCheckedRockQuizId(name) {
   return picked ? picked.id : null;
 }
 
-function rockQuizAllFinalized() {
-  return rockQuizResponses.q1 != null && rockQuizResponses.q2 != null && rockQuizResponses.q3 != null;
+function rockQuizKeysForMode(mode) {
+  if (mode === "rules") return ["q2", "q3"];
+  if (mode === "goal") return ["q1"];
+  return ["q1", "q2", "q3"];
+}
+
+function rockQuizKeysFinalized(keys) {
+  for (var i = 0; i < keys.length; i++) {
+    if (modeGoalResponseKey(keys[i]) == null) return false;
+  }
+  return true;
+}
+
+function modeGoalResponseKey(qKey) {
+  if (compCheckMode === "goal" && qKey === "q1") {
+    return goalQuizHalf === 2
+      ? rockQuizResponses.q1_half2
+      : rockQuizResponses.q1_half1;
+  }
+  return rockQuizResponses[qKey];
+}
+
+function setModeGoalResponse(qKey, value) {
+  if (compCheckMode === "goal" && qKey === "q1") {
+    if (goalQuizHalf === 2) rockQuizResponses.q1_half2 = value;
+    else rockQuizResponses.q1_half1 = value;
+    return;
+  }
+  rockQuizResponses[qKey] = value;
 }
 
 function checkRockQuizAnswers() {
-  var keys = ["q1", "q2", "q3"];
+  var keys = rockQuizKeysForMode(compCheckMode);
   var names = { q1: "rockQ1", q2: "rockQ2", q3: "rockQ3" };
   var missing = false;
+  var whyEl = document.getElementById("rockQ1Why");
 
   for (var i = 0; i < keys.length; i++) {
     var key = keys[i];
-    if (rockQuizResponses[key] != null) continue;
+    if (modeGoalResponseKey(key) != null) continue;
     if (!getCheckedRockQuizId(names[key])) missing = true;
   }
-  var whyEl = document.getElementById("rockQ1Why");
-  if (!whyEl || !whyEl.value.trim()) missing = true;
+  if (keys.indexOf("q1") !== -1 && (!whyEl || !whyEl.value.trim())) missing = true;
   if (missing) {
     alert("Please answer all questions.");
     return;
   }
 
-  var anyRetry = false;
   for (var j = 0; j < keys.length; j++) {
     var qKey = keys[j];
-    if (rockQuizResponses[qKey] != null) continue;
+    if (modeGoalResponseKey(qKey) != null) continue;
 
     rockQuizAttempts[qKey]++;
     var selectedId = getCheckedRockQuizId(names[qKey]);
     var isCorrect = selectedId === ROCK_QUIZ_CORRECT[qKey];
 
     if (isCorrect) {
-      rockQuizResponses[qKey] =
-        rockQuizAttempts[qKey] === 1 ? "correct_first_try" : "correct_second_try";
+      setModeGoalResponse(
+        qKey,
+        rockQuizAttempts[qKey] === 1 ? "correct_first_try" : "correct_second_try"
+      );
     } else if (rockQuizAttempts[qKey] >= 2) {
-      rockQuizResponses[qKey] = "incorrect_second_try";
-    } else {
-      anyRetry = true;
+      setModeGoalResponse(qKey, "incorrect_second_try");
     }
   }
 
-  if (!rockQuizAllFinalized()) {
+  if (!rockQuizKeysFinalized(keys)) {
     alert("Some answers were incorrect. Please try again.");
     return;
   }
 
-  rockQuizResponses.q1_why = whyEl.value.replace(/^\s+|\s+$/g, "");
+  if (keys.indexOf("q1") !== -1) {
+    var whyText = whyEl.value.replace(/^\s+|\s+$/g, "");
+    if (compCheckMode === "goal") {
+      if (goalQuizHalf === 2) rockQuizResponses.q1_why_half2 = whyText;
+      else rockQuizResponses.q1_why_half1 = whyText;
+    } else {
+      rockQuizResponses.q1_why = whyText;
+    }
+  }
 
   applyUxModeFromForm();
   clicks = 0;
   gridDeactivated = false;
+
+  if (compCheckMode === "goal") {
+    hideAllExperimentPages();
+    nexttrial();
+    return;
+  }
+
   clickStart("page3", "page4");
 }
 
-/** Show comprehension check (page3) after the intro video has finished. */
-function showCompCheckPage(videoGateBypass) {
+/** Show comprehension check (page3) after intro / goal videos. */
+function showCompCheckPage(videoGateBypass, mode) {
   if (!videoGateBypass && !conditionIntroVideoCompleted) {
     playConditionIntroVideo();
     return;
   }
-  resetRockQuizState();
+  var checkMode = mode || "full";
+  setCompCheckMode(checkMode);
+  if (checkMode === "goal") {
+    resetGoalQuizFormOnly();
+  } else if (checkMode === "rules") {
+    rockQuizAttempts = { q1: 0, q2: 0, q3: 0 };
+    clearRockQuizFormFields(true, false);
+  } else {
+    resetRockQuizState();
+  }
   hideAllExperimentPages();
   var page3 = document.getElementById("page3");
   if (page3) page3.style.display = "block";
   document.body.classList.remove("game-play-active");
   document.body.classList.remove("page5finished-active");
   document.body.classList.remove("page5-volcano-escape-active");
+  document.body.classList.remove("page5-goal-theme-white");
   window.scrollTo(0, 0);
 }
 
@@ -1684,9 +2011,32 @@ var condition,
 var kernelMap = "random";
 /** Always "full" — grid rounds then gift-box game. */
 var sessionMode = "full";
+/** "between_subjects" | "within_subjects" — chosen on page 1. */
+var studyDesign = "between_subjects";
+/** Order arm: volcano_only / bigger_only / volcano_then_bigger / bigger_then_volcano. */
+var uxOrder = null;
+/** Within: which goal uses the white page theme. */
+var whiteGoal = null;
+/** Per-board UX goal for the current session. */
+var uxModeByTrial = [];
+/** Within: first goal-only video+quiz after practice already run. */
+var withinPracticeGoalGateDone = false;
+/** Within: second-half NEW GAME + goal video+quiz already run. */
+var withinHalfwayGateDone = false;
+/**
+ * After playlist ends:
+ * "comp_check" | "rules_check" | "goal_quiz" | "next_trial"
+ */
+var conditionVideoResumeTarget = "comp_check";
 
 function applySessionModeFromForm() {
   sessionMode = "full";
+}
+
+function applyStudyDesignFromForm() {
+  var within = document.getElementById("studyDesignWithin");
+  studyDesign =
+    within && within.checked ? "within_subjects" : "between_subjects";
 }
 
 function applyKernelMapFromForm() {
@@ -1749,7 +2099,8 @@ function assignScenario() {
 
     clicks = horizon; //set initial number of clicks to horizon
 
-    assignUxModeByAlternation();
+    applyStudyDesignFromForm();
+    assignUxModesForSession();
     conditionBeginning = uxMode;
     applyKernelMapFromForm();
     applySessionModeFromForm();
@@ -1761,7 +2112,12 @@ function assignScenario() {
       environmentList[envOrder[i]] = initialEnvsLocal[envOrder[i]];
     }
 
-    playConditionIntroVideo();
+    if (studyDesign === "within_subjects") {
+      playVideoPlaylist(WITHIN_INTRO_VIDEO_PATHS, "rules_check");
+    } else {
+      conditionVideoResumeTarget = "comp_check";
+      playConditionIntroVideo();
+    }
   } else {
     alert("Please fill in all required fields.");
   }
@@ -1857,6 +2213,14 @@ function setButtonHandlers() {
       startFollowUpGame();
       return;
     }
+    if (shouldStartWithinFirstGoalGate()) {
+      beginWithinFirstGoalGate();
+      return;
+    }
+    if (shouldStartWithinHalfwayGate()) {
+      beginWithinHalfwayGate();
+      return;
+    }
     nexttrial();
   });
   bindEndSessionEarlyButton();
@@ -1866,6 +2230,9 @@ function setButtonHandlers() {
     }
     clickStart("page4", "page5");
     applyPage5UxLayout();
+  });
+  bind("buttonNewGameContinue", function () {
+    onNewGameContinuePressed();
   });
   bind("buttonInstructionsCheck", function () { checkRockQuizAnswers(); });
   bind("buttonGoToBonusLevel", function () { nextBonusLevelStep(); });
@@ -2642,6 +3009,7 @@ function nexttrial() {
   setGridClickLimitOverlayVisible(false);
   initcollect[trialCounter] = init;
 
+  applyUxModeForTrial(trialCounter);
   if (trialCounter > 0) resetCollectedVisualForNewTrial();
   if (trialCounter === 0 && gridStartEpochMs == null) gridStartEpochMs = Date.now();
 
@@ -2926,7 +3294,14 @@ function finishAllFollowUpGames() {
   window.scrollTo(0, 0);
 }
 
+/** Giftbox + liking remain implemented below; set true to show them again. */
+var FOLLOW_UP_GAMES_ENABLED = false;
+
 function startFollowUpGame() {
+  if (!FOLLOW_UP_GAMES_ENABLED) {
+    finishAllFollowUpGames();
+    return;
+  }
   assignFollowUpOrderByCondition();
   startNextFollowUpInSequence();
 }
@@ -3271,6 +3646,9 @@ function buildExperimentCsvFromPayload(data) {
     "uid",
     "duration",
     "date",
+    "studyDesign",
+    "uxOrder",
+    "whiteGoal",
     "condition_beginning",
     "condition_end",
     "kernelCondition",
@@ -3305,6 +3683,14 @@ function buildExperimentCsvFromPayload(data) {
     var rq = data.rockQuizResponses;
     if (rq.q1 != null) lines.push("comp_check_1," + csvEscapeCell(rq.q1));
     if (rq.q1_why != null) lines.push("comp_check_1_why," + csvEscapeCell(rq.q1_why));
+    if (rq.q1_half1 != null) lines.push("comp_check_1_half1," + csvEscapeCell(rq.q1_half1));
+    if (rq.q1_why_half1 != null) {
+      lines.push("comp_check_1_why_half1," + csvEscapeCell(rq.q1_why_half1));
+    }
+    if (rq.q1_half2 != null) lines.push("comp_check_1_half2," + csvEscapeCell(rq.q1_half2));
+    if (rq.q1_why_half2 != null) {
+      lines.push("comp_check_1_why_half2," + csvEscapeCell(rq.q1_why_half2));
+    }
     if (rq.q2 != null) lines.push("comp_check_2," + csvEscapeCell(rq.q2));
     if (rq.q3 != null) lines.push("comp_check_3," + csvEscapeCell(rq.q3));
   }
@@ -3326,6 +3712,7 @@ function buildExperimentCsvFromPayload(data) {
   if (data.boardWeights != null) lines.push("boardWeights," + csvEscapeCell(data.boardWeights));
   if (data.boardWeightByTrial != null) lines.push("boardWeightByTrial," + csvEscapeCell(data.boardWeightByTrial));
   if (data.envOrder != null) lines.push("envOrder," + csvEscapeCell(data.envOrder));
+  if (data.uxModeByTrial != null) lines.push("uxModeByTrial," + csvEscapeCell(data.uxModeByTrial));
   if (data.bonusLevel != null) lines.push("bonusLevel," + csvEscapeCell(data.bonusLevel));
   if (data.giftboxCollect != null) {
     var gbTs = data.giftboxCollect.timestamps || [];
@@ -3341,7 +3728,7 @@ function buildExperimentCsvFromPayload(data) {
 
   lines.push("");
   lines.push(
-    "trial,click_number,timestamp_ms,reward_density,scaled_reward,grid_x,grid_y,grid_number,board_weight,rock_height_px"
+    "trial,click_number,timestamp_ms,reward_density,scaled_reward,grid_x,grid_y,grid_number,board_weight,rock_height_px,ux_mode"
   );
 
   var sh = data.searchHistory || {};
@@ -3353,11 +3740,18 @@ function buildExperimentCsvFromPayload(data) {
   var zc = sh.zcollect || [];
   var weightsByTrial = data.boardWeightByTrial || data.scale || [];
   var envOrderList = data.envOrder || [];
+  var uxModes = data.uxModeByTrial || [];
 
   for (var t = 0; t < tc.length; t++) {
     if (!tc[t]) continue;
     var trialWeight = weightsByTrial[t] != null ? weightsByTrial[t] : "";
     var gridNumber = envOrderList[t] != null ? envOrderList[t] : "";
+    var trialUxMode =
+      uxModes[t] != null
+        ? uxModes[t]
+        : data.condition_beginning != null
+          ? data.condition_beginning
+          : "";
     for (var c = 0; c < tc[t].length; c++) {
       var rewardVal = zc[t] && zc[t][c];
       var rockHeight =
@@ -3378,6 +3772,7 @@ function buildExperimentCsvFromPayload(data) {
           csvEscapeCell(gridNumber),
           csvEscapeCell(trialWeight),
           csvEscapeCell(rockHeight),
+          csvEscapeCell(trialUxMode),
         ].join(",")
       );
     }
@@ -3719,6 +4114,10 @@ function senddata() {
   };
 
   saveDataArray = {
+    studyDesign: studyDesign,
+    uxOrder: uxOrder,
+    whiteGoal: whiteGoal,
+    uxModeByTrial: uxModeByTrial,
     condition_beginning: conditionBeginning,
     condition_end: conditionEnd,
     kernelCondition: condition,
@@ -3767,6 +4166,7 @@ var EXPERIMENT_PAGE_IDS = [
   "pageConditionVideo",
   "page3",
   "page4",
+  "pageNewGame",
   "page5",
   "page5finished",
   "pageGiftbox",
@@ -3835,7 +4235,19 @@ function resetGridSearchSession() {
   gridDeactivated = true;
   instructionsCounter = 0;
   sessionMode = "full";
+  studyDesign = "between_subjects";
+  uxOrder = null;
+  whiteGoal = null;
+  uxModeByTrial = [];
+  withinPracticeGoalGateDone = false;
+  withinHalfwayGateDone = false;
+  goalQuizHalf = null;
+  compCheckMode = "full";
+  conditionVideoResumeTarget = "comp_check";
+  conditionVideoPlaylist = [];
+  conditionVideoPlaylistIndex = 0;
   resetRockQuizState();
+  setCompCheckMode("full");
   resetTesterNotesForm();
   conditionBeginning = null;
   conditionEnd = null;
@@ -3845,6 +4257,7 @@ function resetGridSearchSession() {
   environmentList = [];
   conditionIntroVideoCompleted = false;
   stopConditionIntroVideo();
+  document.body.classList.remove("page5-goal-theme-white");
   envOrder = getRandomSubarray(
     [
       0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
@@ -3909,10 +4322,11 @@ function clickStart(hide, show) {
   showEl.style.display = "block";
   window.scrollTo(0, 0);
 
-  var preGamePages = { page3: 1, page4: 1 };
+  var preGamePages = { page3: 1, page4: 1, pageNewGame: 1 };
   if (preGamePages[show]) {
     document.body.classList.remove("game-play-active");
     document.body.classList.remove("page5-volcano-escape-active");
+    document.body.classList.remove("page5-goal-theme-white");
   }
   if (show === "page5") {
     document.body.classList.add("game-play-active");

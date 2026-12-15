@@ -18,7 +18,9 @@ npm-debug.log*
 .versions/
 coverage/
 dist/
+release/
 node_modules/
+.electron-builder/
 tmp/
 temp/
 hooks/

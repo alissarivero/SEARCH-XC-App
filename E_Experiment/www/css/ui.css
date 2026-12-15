@@ -576,6 +576,62 @@ body.page5-volcano-escape-active.game-play-active .container {
   background: rgba(255, 140, 20, 0.06);
 }
 
+/* Within-subjects halfway interstitial */
+.page-new-game {
+  min-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  box-sizing: border-box;
+}
+
+.page-new-game__title {
+  font-size: clamp(3rem, 10vw, 6rem);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  margin: 0 0 12px;
+  color: #ff5a00;
+  line-height: 1.05;
+}
+
+.page-new-game__sub {
+  margin: 0 0 28px;
+  color: #333;
+}
+
+/* White goal theme (within-subjects counterbalance) */
+body.page5-goal-theme-white.game-play-active,
+body.page5-goal-theme-white.page5finished-active {
+  background: #f5f5f5;
+}
+
+body.page5-goal-theme-white #page5,
+body.page5-goal-theme-white #page5finished {
+  background: #f5f5f5;
+  color: #1a1a1a;
+}
+
+body.page5-goal-theme-white #page5 .text-xl,
+body.page5-goal-theme-white #page5 .text-l,
+body.page5-goal-theme-white #page5 .text-s,
+body.page5-goal-theme-white #page5finished .text-xl,
+body.page5-goal-theme-white #page5finished .text-l {
+  color: #1a1a1a;
+}
+
+body.page5-goal-theme-white #roundRockShowcaseBox.collected-box--bigger-reward,
+body.page5-goal-theme-white #collectedBox.collected-box--bigger-reward {
+  background: #fff;
+  border-color: #ccc;
+}
+
+body.page5-goal-theme-white #roundRockShowcaseBox.collected-box--escape-path,
+body.page5-goal-theme-white #collectedBox.collected-box--escape-path {
+  background: #fff;
+}
+
 /* Comprehension check — must stay visible outside game-play layout */
 #pageConditionVideo {
   padding: 16px;

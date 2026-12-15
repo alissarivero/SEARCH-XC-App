@@ -69,6 +69,13 @@
                     <input type="radio" name="kernel-map" id="kernelMapRandom" value="random" checked>
                     <label for="kernelMapRandom" class="text-l">&nbsp; Random &nbsp;</label>
                 </fieldset><br>
+                <fieldset data-role="StudyDesign" data-type="horizontal">
+                    <legend class="text-l">Study design (researcher):</legend>
+                    <input type="radio" name="study-design" id="studyDesignBetween" value="between_subjects" checked>
+                    <label for="studyDesignBetween" class="text-l">&nbsp; Between-subjects &nbsp;</label>
+                    <input type="radio" name="study-design" id="studyDesignWithin" value="within_subjects">
+                    <label for="studyDesignWithin" class="text-l">&nbsp; Within-subjects &nbsp;</label>
+                </fieldset><br>
             </form>
         
             <button class='btn-primary text-xl' type="button" name="button" id="buttonAssignScenario">Start</button>
@@ -94,54 +101,59 @@
 
         <div id="page3" style="display:none;">
             <br>
-            <h1 class="text-xl"> Please answer a few questions about the game before starting </h1>
+            <h1 id="compCheckTitle" class="text-xl"> Please answer a few questions about the game before starting </h1>
 
-            <div class="radio">
-                <legend class="text-xl">1. Which rocks are better — bigger or smaller ones?</legend>
-                <label class="text-ml">
-                    <input type="radio" name="rockQ1" id="rockQ1bigger" value="bigger">
-                    &nbsp; &nbsp; Bigger ones
-                </label>
-            </div>
-            <div class="radio">
-                <label class="text-ml">
-                    <input type="radio" name="rockQ1" id="rockQ1smaller" value="smaller">
-                    &nbsp;  &nbsp; Smaller ones
-                </label>
-            </div>
+            <div id="compCheckGoalBlock">
+                <div class="radio">
+                    <legend class="text-xl">1. Which rocks are better — bigger or smaller ones?</legend>
+                    <label class="text-ml">
+                        <input type="radio" name="rockQ1" id="rockQ1bigger" value="bigger">
+                        &nbsp; &nbsp; Bigger ones
+                    </label>
+                </div>
+                <div class="radio">
+                    <label class="text-ml">
+                        <input type="radio" name="rockQ1" id="rockQ1smaller" value="smaller">
+                        &nbsp;  &nbsp; Smaller ones
+                    </label>
+                </div>
 
-            <div class="radio comp-check-why">
-                <legend class="text-xl">Why?</legend>
-                <textarea id="rockQ1Why" class="comp-check-why-input" rows="1" maxlength="500" autocomplete="off" inputmode="text" placeholder="Type your answer here"></textarea>
-            </div>
-
-            <div class="radio">
-                <legend class="text-xl">2. Are you allowed to click a square you have already clicked?</legend>
-                <label class="text-ml">
-                    <input type="radio" name="rockQ2" id="rockQ2yes" value="yes">
-                    &nbsp; &nbsp; Yes
-                </label>
-            </div>
-            <div class="radio">
-                <label class="text-ml">
-                    <input type="radio" name="rockQ2" id="rockQ2no" value="no">
-                    &nbsp;  &nbsp; No
-                </label>
+                <div class="radio comp-check-why">
+                    <legend class="text-xl">Why?</legend>
+                    <textarea id="rockQ1Why" class="comp-check-why-input" rows="1" maxlength="500" autocomplete="off" inputmode="text" placeholder="Type your answer here"></textarea>
+                </div>
             </div>
 
-            <div class="radio">
-                <legend class="text-xl">3. Are you allowed to click a new square?</legend>
-                <label class="text-ml">
-                    <input type="radio" name="rockQ3" id="rockQ3yes" value="yes">
-                    &nbsp; &nbsp; Yes
-                </label>
+            <div id="compCheckRulesBlock">
+                <div class="radio">
+                    <legend class="text-xl" id="compCheckQ2Legend">2. Are you allowed to click a square you have already clicked?</legend>
+                    <label class="text-ml">
+                        <input type="radio" name="rockQ2" id="rockQ2yes" value="yes">
+                        &nbsp; &nbsp; Yes
+                    </label>
+                </div>
+                <div class="radio">
+                    <label class="text-ml">
+                        <input type="radio" name="rockQ2" id="rockQ2no" value="no">
+                        &nbsp;  &nbsp; No
+                    </label>
+                </div>
+
+                <div class="radio">
+                    <legend class="text-xl" id="compCheckQ3Legend">3. Are you allowed to click a new square?</legend>
+                    <label class="text-ml">
+                        <input type="radio" name="rockQ3" id="rockQ3yes" value="yes">
+                        &nbsp; &nbsp; Yes
+                    </label>
+                </div>
+                <div class="radio">
+                    <label class="text-ml">
+                        <input type="radio" name="rockQ3" id="rockQ3no" value="no">
+                        &nbsp;  &nbsp; No
+                    </label>
+                </div>
             </div>
-            <div class="radio">
-                <label class="text-ml">
-                    <input type="radio" name="rockQ3" id="rockQ3no" value="no">
-                    &nbsp;  &nbsp; No
-                </label>
-            </div><br>
+            <br>
 
             <div>
                 <button class='btn-primary text-xl' type="button" name="button" id="buttonInstructionsCheck">Check answers</button>
@@ -159,6 +171,13 @@
             <button class='btn-primary text-xl' type="button" name="button" id="buttonGoToPageFive">Start practice round</button>
 
 
+        </div>
+
+        <div id="pageNewGame" class="page-new-game" style="display:none; text-align:center;">
+            <h1 class="page-new-game__title">New Game!!</h1>
+            <p class="page-new-game__sub text-l">Time for a different goal.</p>
+            <br>
+            <button class="btn-primary text-xl" type="button" id="buttonNewGameContinue">Continue</button>
         </div>
 
 
@@ -337,7 +356,7 @@
                 <h2 class="text-xl">End session early</h2>
                 <p class="text-l">What would you like to do?</p>
                 <button type="button" id="endSessionEarlyCompleteBtn" class="end-session-early-option-btn">End game completely</button>
-                <button type="button" id="endSessionEarlyGiftboxBtn" class="end-session-early-option-btn">Move on to next game</button>
+                <button type="button" id="endSessionEarlyGiftboxBtn" class="end-session-early-option-btn" style="display:none;">Move on to next game</button>
                 <button type="button" id="endSessionEarlyReturnBtn" class="end-session-early-option-btn end-session-early-option-btn--return">Return to rounds</button>
             </div>
         </div>
